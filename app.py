@@ -5,6 +5,8 @@ import json
 import time
 from datetime import date
 from urllib.parse import quote_plus
+import cv2
+import numpy as np
 
 st.set_page_config(
     page_title="StudyAI - Learn Smarter",
@@ -12,49 +14,132 @@ st.set_page_config(
     layout="wide"
 )
 
-# ---------------- DESIGN ----------------
+# ==========================================
+# NEW THEME AND DESIGN
+# ==========================================
 
 st.markdown("""
 <style>
+
 .stApp {
-    background-color: #f5f3ff;
+    background: #F5F3FF;
     color: #172033;
 }
+
+[data-testid="stHeader"] {
+    background: #F5F3FF;
+}
+
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg,#312e81,#6d28d9);
+    background: linear-gradient(180deg,#312E81,#6D28D9);
 }
-[data-testid="stSidebar"] * {
-    color: white;
+
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] label {
+    color: white !important;
 }
-[data-testid="stSidebar"] input {
-    color: #172033;
+
+[data-testid="stMain"] p,
+[data-testid="stMain"] label,
+[data-testid="stMain"] h1,
+[data-testid="stMain"] h2,
+[data-testid="stMain"] h3,
+[data-testid="stMain"] h4 {
+    color: #172033 !important;
 }
+
+[data-testid="stMain"] label p {
+    color: #172033 !important;
+    font-weight: 600;
+}
+
+[data-testid="stMain"] [data-testid="stRadio"] p {
+    color: #172033 !important;
+    font-size: 16px;
+}
+
+[data-baseweb="select"] > div {
+    background-color: #FFFFFF !important;
+    color: #172033 !important;
+    border: 1px solid #C4B5FD;
+    border-radius: 10px;
+}
+
+[data-baseweb="select"] span,
+[data-baseweb="select"] svg {
+    color: #172033 !important;
+}
+
+input, textarea {
+    background-color: white !important;
+    color: #172033 !important;
+}
+
 [data-testid="stMetric"] {
     background: white;
-    padding: 20px;
-    border-radius: 15px;
-    border: 1px solid #ddd6fe;
-    box-shadow: 0 4px 12px #ddd6fe;
+    padding: 22px;
+    border-radius: 16px;
+    border: 1px solid #DDD6FE;
+    box-shadow: 0 4px 12px #DDD6FE;
 }
-.stButton > button {
-    background: linear-gradient(90deg,#4f46e5,#9333ea);
-    color: white;
+
+[data-testid="stMetricValue"] {
+    color: #6D28D9 !important;
+}
+
+[data-testid="stMetricLabel"] p {
+    color: #172033 !important;
+}
+
+[data-testid="stForm"] {
+    background: white;
+    padding: 25px;
+    border-radius: 16px;
+    border: 1px solid #DDD6FE;
+}
+
+.stButton > button,
+.stDownloadButton > button,
+[data-testid="stFormSubmitButton"] button {
+    background: linear-gradient(90deg,#4F46E5,#9333EA);
+    color: white !important;
     border: none;
     border-radius: 10px;
-    width: 100%;
     font-weight: bold;
+    min-height: 42px;
 }
+
+.stButton > button p,
+.stDownloadButton > button p,
+[data-testid="stFormSubmitButton"] button p {
+    color: white !important;
+}
+
 .banner {
-    background: linear-gradient(90deg,#4f46e5,#9333ea);
-    color: white;
+    background: linear-gradient(90deg,#4F46E5,#9333EA);
     padding: 30px;
     border-radius: 18px;
     margin-bottom: 25px;
 }
+
+.banner h1,
+.banner p {
+    color: white !important;
+}
+
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
-# ---------------- SESSION DATA ----------------
+# ==========================================
+# SESSION STATE
+# ==========================================
 
 defaults = {
     "login": False,
@@ -73,52 +158,81 @@ defaults = {
     "materials": "",
     "schedule": "",
     "challenge": "",
-    "concept_map": ""
+    "concept_map": "",
+    "daily_challenge": "",
+    "report": "",
+    "quiz_id": 0,
+    "battle_id": 0,
+    "submitted": False,
+    "quiz_result": [],
+    "quiz_context": "",
+    "quiz_subject": "",
+    "battle_result": "",
+    "code_feedback": ""
 }
 
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
 
-# ---------------- LOGIN ----------------
+s = st.session_state
 
-if not st.session_state.login:
+# ==========================================
+# LOGIN PAGE
+# ==========================================
+
+if not s.login:
 
     st.markdown("""
     <div class="banner">
-    <h1>🎓 StudyAI - Learn Smarter</h1>
-    <p>Advanced Online Learning Management System
-    and Student Engagement System</p>
+        <h1>🎓 StudyAI - Learn Smarter</h1>
+        <p>Advanced Online Learning Management System
+        and Student Engagement System</p>
     </div>
     """, unsafe_allow_html=True)
 
     left, center, right = st.columns([1, 2, 1])
 
     with center:
-        st.subheader("Student Login")
+
+        st.subheader("🔐 Student Login")
+
         name = st.text_input("Student Name")
-        password = st.text_input("Password", type="password")
 
-        if st.button("Login"):
-            if name and password:
-                st.session_state.name = name
-                st.session_state.login = True
+        password = st.text_input(
+            "Password",
+            type="password"
+        )
+
+        if st.button("Login", use_container_width=True):
+
+            if name.strip() and password:
+
+                s.name = name.strip()
+                s.login = True
                 st.rerun()
-            else:
-                st.warning("Enter your name and password")
 
-        st.caption("Demo login: enter any name and password.")
+            else:
+                st.warning("Enter your name and password.")
+
+        st.caption("Demo login: Enter any name and password.")
 
     st.stop()
 
-# ---------------- GEMINI API ----------------
+# ==========================================
+# GEMINI API CONNECTION
+# ==========================================
 
 st.sidebar.title("🎓 StudyAI")
-st.sidebar.write("Welcome, " + st.session_state.name)
+st.sidebar.write("Welcome, " + s.name)
 
-api_key = st.secrets.get("GEMINI_API_KEY", "")
+try:
+    api_key = st.secrets.get("GEMINI_API_KEY", "")
+except Exception:
+    api_key = ""
 
 if not api_key:
+
     api_key = st.sidebar.text_input(
         "Gemini API Key",
         type="password"
@@ -126,34 +240,43 @@ if not api_key:
 
 model = st.sidebar.text_input(
     "Gemini Model",
-    value="gemini-2.5-flash"
+    value="gemini-3.5-flash-lite"
 )
 
 def ask_ai(prompt):
+
     if not api_key:
-        st.error("Please configure your Gemini API key.")
+        st.error("Please enter your Gemini API key.")
         return ""
 
     try:
-        client = genai.Client(api_key=api_key)
+
+        client = genai.Client(
+            api_key=api_key.strip()
+        )
 
         response = client.models.generate_content(
-            model=model,
+            model=model.strip(),
             contents=prompt
         )
 
         return response.text or ""
 
     except Exception as e:
+
         st.error("Gemini API Error: " + str(e))
         return ""
 
 if st.sidebar.button("Test API Connection"):
-    reply = ask_ai("Reply with Connection Successful")
-    if reply:
+
+    response = ask_ai("Reply with Connection Successful")
+
+    if response:
         st.sidebar.success("Gemini AI Connected")
 
-# ---------------- NAVIGATION ----------------
+# ==========================================
+# SIDEBAR NAVIGATION
+# ==========================================
 
 page = st.sidebar.radio(
     "Navigation",
@@ -168,6 +291,8 @@ page = st.sidebar.radio(
 
 st.sidebar.divider()
 
+st.sidebar.subheader("Student Profile")
+
 field = st.sidebar.selectbox(
     "Your Field",
     [
@@ -180,13 +305,20 @@ field = st.sidebar.selectbox(
     ]
 )
 
-branch = st.sidebar.text_input("Branch", "CSE")
-subject = st.sidebar.text_input("Subject", "Data Structures")
-chapter = st.sidebar.text_input("Chapter", "Arrays")
+branch = st.sidebar.text_input(
+    "Branch",
+    "CSE"
+)
 
-if st.sidebar.button("Logout"):
-    st.session_state.clear()
-    st.rerun()
+subject = st.sidebar.text_input(
+    "Subject",
+    "Data Structures"
+)
+
+chapter = st.sidebar.text_input(
+    "Chapter",
+    "Arrays"
+)
 
 context = f"""
 Field: {field}
@@ -195,30 +327,41 @@ Subject: {subject}
 Chapter: {chapter}
 """
 
-# ---------------- QUIZ GENERATOR ----------------
+if st.sidebar.button("Logout"):
+
+    st.session_state.clear()
+    st.rerun()
+
+# ==========================================
+# AI QUESTION GENERATOR
+# ==========================================
 
 def generate_quiz(count, difficulty):
 
     prompt = f"""
-    Generate {count} multiple choice questions.
+    Generate exactly {count} multiple choice questions.
 
     {context}
 
     Difficulty: {difficulty}
 
     Return only a valid JSON array.
-    Each question must have this format:
+
+    Each question must follow this format:
 
     {{
         "question": "Question text",
-        "options": ["Option A","Option B","Option C","Option D"],
+        "options": ["A", "B", "C", "D"],
         "answer": 0,
         "topic": "Concept name",
-        "explanation": "Correct answer explanation"
+        "explanation": "Answer explanation"
     }}
 
-    The answer must be the correct option index from 0 to 3.
-    Do not include markdown.
+    The answer must be the correct option index
+    from 0 to 3.
+
+    Provide accurate and educational questions.
+    Do not include markdown formatting.
     """
 
     result = ask_ai(prompt)
@@ -227,53 +370,80 @@ def generate_quiz(count, difficulty):
         return []
 
     try:
+
         result = result.replace("```json", "")
         result = result.replace("```", "").strip()
 
         questions = json.loads(result)
 
         if not isinstance(questions, list):
-            raise ValueError("Expected a list")
+            raise ValueError("Invalid question list")
+
+        if len(questions) != count:
+            raise ValueError("Incorrect question count")
 
         for q in questions:
+
+            if not all(k in q for k in [
+                "question", "options", "answer",
+                "topic", "explanation"
+            ]):
+                raise ValueError("Missing question data")
+
             if len(q["options"]) != 4:
                 raise ValueError("Invalid options")
-            if q["answer"] not in range(4):
+
+            if type(q["answer"]) is not int:
                 raise ValueError("Invalid answer")
+
+            if q["answer"] not in range(4):
+                raise ValueError("Invalid answer index")
 
         return questions
 
     except Exception:
+
         st.error("Invalid AI response. Generate again.")
         return []
 
-# ---------------- DASHBOARD ----------------
+# ==========================================
+# DASHBOARD
+# ==========================================
 
 if page == "Dashboard":
 
     st.markdown("""
     <div class="banner">
-    <h1>🚀 StudyAI Dashboard</h1>
-    <p>Personalized learning. Smarter preparation.
-    Better performance.</p>
+        <h1>🚀 StudyAI Dashboard</h1>
+        <p>Personalized Learning | Smart Preparation |
+        Better Performance</p>
     </div>
     """, unsafe_allow_html=True)
 
+    st.subheader("Welcome, " + s.name)
+
     a, b, c, d = st.columns(4)
 
-    a.metric("Overall Mastery", f"{st.session_state.score}%")
-    b.metric("Quizzes Completed", st.session_state.quizzes)
-    c.metric("Study Time", f"{st.session_state.study_time} min")
-    d.metric("Reward Points", f"{st.session_state.xp} XP")
+    a.metric("Latest Assessment", f"{s.score}%")
+    b.metric("Quizzes Completed", s.quizzes)
+    c.metric("Study Time", f"{s.study_time} min")
+    d.metric("Reward Points", f"{s.xp} XP")
 
-    st.subheader("📊 Performance Analysis")
+    st.subheader("📊 Student Performance Analysis")
 
-    if st.session_state.history:
+    if s.history:
 
-        df = pd.DataFrame(st.session_state.history)
+        df = pd.DataFrame(s.history)
 
-        st.line_chart(df.set_index("Attempt")["Score"])
-        st.dataframe(df, use_container_width=True)
+        st.line_chart(
+            df.set_index("Attempt")["Score"],
+            color="#7C3AED"
+        )
+
+        st.dataframe(
+            df,
+            use_container_width=True
+        )
 
         st.download_button(
             "Download Performance Report",
@@ -283,51 +453,88 @@ if page == "Dashboard":
         )
 
     else:
-        st.info("Complete your first assessment to view performance.")
+
+        st.info(
+            "Complete your first diagnostic assessment."
+        )
 
     left, right = st.columns(2)
 
     with left:
+
         st.subheader("⚠️ Weak Concepts")
 
-        if st.session_state.weak:
-            for topic in st.session_state.weak:
+        if s.weak:
+
+            for topic in s.weak:
                 st.error(topic)
+
         else:
             st.info("No weak concepts recorded.")
 
     with right:
+
         st.subheader("🏆 Strong Concepts")
 
-        if st.session_state.strong:
-            for topic in st.session_state.strong:
+        if s.strong:
+
+            for topic in s.strong:
                 st.success(topic)
+
         else:
-            st.info("Complete a diagnostic assessment.")
+            st.info("Complete an assessment.")
 
-    st.subheader("Exam Readiness")
-    st.progress(st.session_state.score / 100)
+    st.subheader("🎯 Exam Readiness Estimate")
 
-    if st.session_state.quizzes == 0:
+    st.progress(s.score / 100)
+
+    if s.quizzes == 0:
+
         st.info("Assessment required.")
-    elif st.session_state.score >= 80:
-        st.success("Excellent preparation")
-    elif st.session_state.score >= 50:
-        st.warning("Moderate preparation - revise weak topics")
-    else:
-        st.error("More preparation required")
 
-# ---------------- MODULE 1 ----------------
+    elif s.score >= 80:
+
+        st.success("Excellent preparation")
+
+    elif s.score >= 50:
+
+        st.warning("Moderate preparation. Revise weak topics.")
+
+    else:
+
+        st.error("More preparation required.")
+
+    st.caption(
+        "Readiness is estimated from the latest quiz score."
+    )
+
+    st.subheader("📚 Recommended Learning")
+
+    if s.weak:
+        st.info("Prioritize: " + ", ".join(s.weak))
+    else:
+        st.info("Start learning: " + chapter)
+
+# ==========================================
+# MODULE 1 - DIAGNOSTIC ASSESSMENT
+# ==========================================
 
 elif page == "Module 1 - Diagnostic Assessment":
 
     st.title("📝 Diagnostic Assessment Module")
 
-    st.write("Generate real-time AI questions for your chapter.")
+    st.write(
+        "Generate real-time AI questions for your chapter."
+    )
 
-    count = st.selectbox("Number of Questions", [5, 10, 15, 20])
+    a, b = st.columns(2)
 
-    difficulty = st.selectbox(
+    count = a.selectbox(
+        "Number of Questions",
+        [5, 10, 15, 20]
+    )
+
+    difficulty = b.selectbox(
         "Difficulty",
         ["Easy", "Medium", "Hard"]
     )
@@ -335,13 +542,26 @@ elif page == "Module 1 - Diagnostic Assessment":
     if st.button("Generate AI Assessment"):
 
         with st.spinner("Gemini AI is generating questions..."):
-            st.session_state.questions = generate_quiz(
-                count, difficulty
+
+            questions = generate_quiz(
+                count,
+                difficulty
             )
 
-    questions = st.session_state.questions
+            if questions:
+
+                s.questions = questions
+                s.quiz_id += 1
+                s.submitted = False
+                s.quiz_result = []
+                s.quiz_context = context
+                s.quiz_subject = subject
+
+    questions = s.questions
 
     if questions:
+
+        st.caption(s.quiz_context)
 
         with st.form("assessment"):
 
@@ -349,133 +569,201 @@ elif page == "Module 1 - Diagnostic Assessment":
 
             for i, q in enumerate(questions):
 
-                st.markdown(f"**{i+1}. {q['question']}**")
+                st.markdown(
+                    f"**{i+1}. {q['question']}**"
+                )
 
                 answer = st.radio(
                     "Select Answer",
-                    range(len(q["options"])),
+                    range(4),
                     format_func=lambda x, opts=q["options"]: opts[x],
                     index=None,
-                    key=f"question_{i}"
+                    key=f"quiz_{s.quiz_id}_{i}",
+                    disabled=s.submitted
                 )
 
                 answers.append(answer)
 
-            submit = st.form_submit_button("Submit Assessment")
+                st.divider()
 
-        if submit:
+            submit = st.form_submit_button(
+                "Submit Assessment",
+                disabled=s.submitted
+            )
+
+        if submit and not s.submitted:
 
             if None in answers:
-                st.warning("Answer all questions.")
+
+                st.warning("Please answer all questions.")
+
             else:
 
                 correct = 0
                 topic_results = {}
+                results = []
 
                 for i, q in enumerate(questions):
 
                     topic = q["topic"]
+
                     passed = answers[i] == q["answer"]
 
-                    topic_results.setdefault(topic, []).append(passed)
+                    topic_results.setdefault(
+                        topic, []
+                    ).append(passed)
 
                     if passed:
                         correct += 1
-                        st.success(f"Question {i+1}: Correct")
-                    else:
-                        st.error(
-                            f"Question {i+1}: Correct answer is "
-                            + q["options"][q["answer"]]
-                        )
 
-                    st.write(q["explanation"])
+                    results.append({
+                        "question": q["question"],
+                        "passed": passed,
+                        "answer": q["options"][q["answer"]],
+                        "explanation": q["explanation"]
+                    })
 
-                score = round(correct / len(questions) * 100)
+                score = round(
+                    correct / len(questions) * 100
+                )
 
-                st.session_state.weak = [
+                s.weak = [
                     t for t, r in topic_results.items()
                     if sum(r) / len(r) < 0.7
                 ]
 
-                st.session_state.strong = [
+                s.strong = [
                     t for t, r in topic_results.items()
                     if sum(r) / len(r) >= 0.7
                 ]
 
-                st.session_state.score = score
-                st.session_state.quizzes += 1
-                st.session_state.xp += correct * 10
+                s.score = score
+                s.quizzes += 1
+                s.xp += correct * 10
 
-                st.session_state.history.append({
-                    "Attempt": st.session_state.quizzes,
-                    "Subject": subject,
+                s.history.append({
+                    "Attempt": s.quizzes,
+                    "Subject": s.quiz_subject,
                     "Score": score
                 })
 
-                st.metric("Assessment Score", f"{score}%")
-                st.progress(score / 100)
+                s.quiz_result = results
+                s.submitted = True
 
-                if score >= 80:
-                    st.success("Proficiency Level: Advanced")
-                elif score >= 50:
-                    st.warning("Proficiency Level: Intermediate")
-                else:
-                    st.error("Proficiency Level: Beginner")
+                st.rerun()
 
-                st.bar_chart(pd.DataFrame({
-                    "Result": ["Correct", "Incorrect"],
-                    "Questions": [
-                        correct,
-                        len(questions) - correct
-                    ]
-                }).set_index("Result"))
+        if s.submitted:
 
-# ---------------- MODULE 2 ----------------
+            st.subheader("📊 Assessment Result")
+
+            correct = sum(
+                r["passed"] for r in s.quiz_result
+            )
+
+            a, b, c = st.columns(3)
+
+            a.metric("Score", f"{s.score}%")
+            b.metric("Correct Answers", correct)
+            c.metric("XP Earned", correct * 10)
+
+            st.progress(s.score / 100)
+
+            if s.score >= 80:
+
+                st.success("Proficiency Level: Advanced")
+
+            elif s.score >= 50:
+
+                st.warning("Proficiency Level: Intermediate")
+
+            else:
+
+                st.error("Proficiency Level: Beginner")
+
+            chart = pd.DataFrame({
+                "Result": ["Correct", "Incorrect"],
+                "Questions": [
+                    correct,
+                    len(questions) - correct
+                ]
+            })
+
+            st.bar_chart(
+                chart.set_index("Result"),
+                color="#7C3AED"
+            )
+
+            st.subheader("Answer Explanations")
+
+            for i, r in enumerate(s.quiz_result):
+
+                with st.expander(
+                    f"Question {i+1}: {r['question']}"
+                ):
+
+                    if r["passed"]:
+                        st.success("Correct Answer")
+                    else:
+                        st.error("Incorrect Answer")
+
+                    st.write(
+                        "Correct answer: " + r["answer"]
+                    )
+
+                    st.write(r["explanation"])
+
+# ==========================================
+# MODULE 2 - PERSONALIZED LEARNING
+# ==========================================
 
 elif page == "Module 2 - Personalized Learning":
 
-    st.title("📚 Personalized Learning and Recommendation")
+    st.title("📚 Personalized Learning & Recommendation")
 
-    weak = ", ".join(st.session_state.weak) or chapter
+    weak = ", ".join(s.weak) or chapter
 
-    st.info("Recommended topics: " + weak)
+    st.info("Recommended Topics: " + weak)
 
     if st.button("Generate Personalized Study Materials"):
 
-        with st.spinner("Gemini AI is preparing study materials..."):
+        with st.spinner("Gemini AI is preparing study notes..."):
 
-            st.session_state.materials = ask_ai(f"""
+            s.materials = ask_ai(f"""
             Act as an expert college teacher.
 
             {context}
 
-            Student score: {st.session_state.score}%
+            Latest assessment context: {s.quiz_context}
+            Student score: {s.score}%
             Weak topics: {weak}
 
             Provide:
-            1. Simple introduction
+
+            1. Introduction
             2. Detailed theory
             3. Important formulas where applicable
-            4. Worked examples
+            4. Simple worked examples
             5. Key points
-            6. Exam important questions
+            6. Important exam questions
             7. Quick revision notes
             8. Research search keywords
 
-            Adapt difficulty to the student's performance.
-            Use clear headings and simple language.
+            Adapt content to the student's performance.
+            Use simple language and clear headings.
             Do not invent research citations.
             """)
 
-    if st.session_state.materials:
+    if s.materials:
 
-        st.markdown(st.session_state.materials)
+        st.markdown(s.materials)
 
         st.download_button(
             "Download Study Notes",
-            st.session_state.materials,
+            s.materials,
             "study_notes.md"
         )
+
+    st.divider()
 
     st.subheader("🎬 Recommended Learning Resources")
 
@@ -484,39 +772,45 @@ elif page == "Module 2 - Personalized Learning":
     a, b, c = st.columns(3)
 
     a.link_button(
-        "YouTube Lectures",
+        "▶ YouTube Lectures",
         f"https://www.youtube.com/results?search_query={search}"
     )
 
     b.link_button(
-        "NPTEL Courses",
+        "📚 NPTEL Courses",
         "https://nptel.ac.in/courses"
     )
 
     c.link_button(
-        "IEEE Research Papers",
+        "📄 IEEE Research Papers",
         f"https://ieeexplore.ieee.org/search/searchresult.jsp?queryText={search}"
     )
 
-    st.caption("Resource links open relevant searches or course catalogs.")
+    st.caption(
+        "Links open educational searches and course catalogs."
+    )
 
-# ---------------- MODULE 3 ----------------
+# ==========================================
+# MODULE 3 - GAMIFIED QUIZ
+# ==========================================
 
 elif page == "Module 3 - Game Arena":
 
-    st.title("🎮 Gamified Quiz and Practice Module")
+    st.title("🎮 Gamified Quiz & Practice Module")
 
-    a, b = st.columns(2)
+    a, b, c = st.columns(3)
 
-    a.metric("Total XP", st.session_state.xp)
-    b.metric("Level", 1 + st.session_state.xp // 100)
+    a.metric("Total XP", s.xp)
+    b.metric("Level", 1 + s.xp // 100)
 
-    if st.session_state.xp >= 500:
-        st.success("🏆 Expert Badge")
-    elif st.session_state.xp >= 100:
-        st.success("🥈 Achiever Badge")
+    if s.xp >= 500:
+        badge = "Expert"
+    elif s.xp >= 100:
+        badge = "Achiever"
     else:
-        st.info("🥉 Beginner Badge")
+        badge = "Beginner"
+
+    c.metric("Achievement Badge", badge)
 
     game = st.selectbox(
         "Select Game",
@@ -528,6 +822,8 @@ elif page == "Module 3 - Game Arena":
         ]
     )
 
+    # QUIZ BATTLE
+
     if game == "Quiz Battle":
 
         st.subheader("⚔️ AI Concept Battle")
@@ -535,20 +831,22 @@ elif page == "Module 3 - Game Arena":
         if st.button("Start Battle"):
 
             difficulty = (
-                "Hard" if st.session_state.score >= 80
-                else "Medium" if st.session_state.score >= 50
+                "Hard" if s.score >= 80
+                else "Medium" if s.score >= 50
                 else "Easy"
             )
 
-            st.session_state.battle = generate_quiz(
-                5, difficulty
-            )
+            with st.spinner("Generating battle questions..."):
 
-            st.session_state.battle_start = time.time()
+                s.battle = generate_quiz(
+                    5, difficulty
+                )
 
-        questions = st.session_state.battle
+                s.battle_id += 1
+                s.battle_start = time.time()
+                s.battle_result = ""
 
-        if questions:
+        if s.battle:
 
             @st.fragment(run_every=1)
             def countdown():
@@ -556,13 +854,19 @@ elif page == "Module 3 - Game Arena":
                 remaining = max(
                     0,
                     120 - int(
-                        time.time() -
-                        st.session_state.battle_start
+                        time.time() - s.battle_start
                     )
                 )
 
-                st.metric("Time Remaining", f"{remaining}s")
+                st.metric(
+                    "Time Remaining",
+                    f"{remaining}s"
+                )
+
                 st.progress(remaining / 120)
+
+                if remaining == 0:
+                    st.error("Time is up!")
 
             countdown()
 
@@ -570,39 +874,58 @@ elif page == "Module 3 - Game Arena":
 
                 answers = []
 
-                for i, q in enumerate(questions):
+                for i, q in enumerate(s.battle):
 
                     answer = st.radio(
                         q["question"],
                         range(4),
                         format_func=lambda x, opts=q["options"]: opts[x],
                         index=None,
-                        key=f"battle_{i}"
+                        key=f"battle_{s.battle_id}_{i}"
                     )
 
                     answers.append(answer)
 
-                finish = st.form_submit_button("Finish Battle")
+                finish = st.form_submit_button(
+                    "Finish Battle"
+                )
 
             if finish:
 
-                if time.time() - st.session_state.battle_start > 120:
-                    st.error("Time is up!")
-                    st.session_state.battle = []
+                if time.time() - s.battle_start >= 120:
+
+                    s.battle_result = "Time expired."
+                    s.battle = []
+                    st.rerun()
 
                 elif None in answers:
+
                     st.warning("Answer every question.")
 
                 else:
 
                     points = sum(
                         answers[i] == q["answer"]
-                        for i, q in enumerate(questions)
+                        for i, q in enumerate(s.battle)
                     ) * 20
 
-                    st.session_state.xp += points
-                    st.success(f"Battle Completed! +{points} XP")
-                    st.session_state.battle = []
+                    s.xp += points
+
+                    s.battle_result = (
+                        f"Battle Completed! +{points} XP"
+                    )
+
+                    s.battle = []
+                    st.rerun()
+
+        if s.battle_result:
+
+            if s.battle_result == "Time expired.":
+                st.error(s.battle_result)
+            else:
+                st.success(s.battle_result)
+
+    # CODING CHALLENGE
 
     elif game == "Coding Challenge":
 
@@ -610,42 +933,63 @@ elif page == "Module 3 - Game Arena":
 
         if st.button("Generate Coding Challenge"):
 
-            st.session_state.challenge = ask_ai(f"""
+            s.code_feedback = ""
+
+            s.challenge = ask_ai(f"""
             {context}
 
-            Generate a beginner-friendly Python debugging challenge.
-            Include buggy code, problem statement,
-            sample input, expected output and a hint.
+            Generate a beginner-friendly Python
+            debugging challenge.
+
+            Include:
+            - Problem statement
+            - Buggy code
+            - Sample input
+            - Expected output
+            - Hint
+
             Do not reveal the solution.
             """)
 
-        st.markdown(st.session_state.challenge)
+        if s.challenge:
 
-        code = st.text_area("Enter Your Corrected Code", height=250)
+            st.markdown(s.challenge)
+
+        code = st.text_area(
+            "Enter Your Corrected Code",
+            height=250
+        )
 
         if st.button("Check Solution"):
 
-            if code and st.session_state.challenge:
+            if code and s.challenge:
 
-                feedback = ask_ai(f"""
-                Review this programming challenge and student answer.
+                s.code_feedback = ask_ai(f"""
+                Review the student's programming solution.
 
                 Challenge:
-                {st.session_state.challenge}
+                {s.challenge}
 
-                Student code:
+                Student Code:
                 {code}
 
-                Check correctness, logic and edge cases.
-                Explain errors and provide improvements.
+                Explain correctness, errors,
+                logic, edge cases and improvements.
+
                 Clearly state that this is AI review,
                 not actual code execution.
                 """)
 
-                st.markdown(feedback)
-
             else:
-                st.warning("Generate a challenge and enter code.")
+
+                st.warning(
+                    "Generate a challenge and enter code."
+                )
+
+        if s.code_feedback:
+            st.markdown(s.code_feedback)
+
+    # CONCEPT MAP
 
     elif game == "Concept Map":
 
@@ -653,16 +997,20 @@ elif page == "Module 3 - Game Arena":
 
         if st.button("Generate Concept Map"):
 
-            st.session_state.concept_map = ask_ai(f"""
+            s.concept_map = ask_ai(f"""
             {context}
 
-            Create a hierarchical concept map using
-            a clear Markdown tree structure.
-            Show relationships between the main topic,
-            subtopics and applications.
+            Create a hierarchical concept map
+            in a readable Markdown tree structure.
+
+            Show main topic, subtopics,
+            relationships and applications.
             """)
 
-        st.markdown(st.session_state.concept_map)
+        if s.concept_map:
+            st.markdown(s.concept_map)
+
+    # DAILY CHALLENGE
 
     else:
 
@@ -670,21 +1018,27 @@ elif page == "Module 3 - Game Arena":
 
         if st.button("Generate Today's Challenge"):
 
-            result = ask_ai(f"""
+            s.daily_challenge = ask_ai(f"""
             {context}
+
             Date: {date.today()}
 
-            Create three short practice exercises
+            Generate three practice exercises
             with hints and learning objectives.
+
+            Adapt difficulty to score: {s.score}%.
             """)
 
-            st.markdown(result)
+        if s.daily_challenge:
+            st.markdown(s.daily_challenge)
 
-# ---------------- MODULE 4 ----------------
+# ==========================================
+# MODULE 4 - ATTENTION AND SCHEDULING
+# ==========================================
 
 elif page == "Module 4 - Attention and Scheduling":
 
-    st.title("⏰ Attention and Scheduling Module")
+    st.title("⏰ Attention & Scheduling Module")
 
     tab1, tab2, tab3 = st.tabs([
         "Focus Monitor",
@@ -692,25 +1046,26 @@ elif page == "Module 4 - Attention and Scheduling":
         "Performance Report"
     ])
 
+    # FOCUS MONITOR
+
     with tab1:
 
         st.subheader("📷 Webcam Presence Monitor")
 
         st.caption(
-            "Camera snapshots are used for face detection, "
-            "not measurement of actual attention."
+            "Face detection uses webcam snapshots. "
+            "It does not measure actual concentration."
         )
 
         enable = st.checkbox("Enable Camera")
 
         if enable:
 
-            photo = st.camera_input("Capture Webcam Image")
+            photo = st.camera_input(
+                "Capture Webcam Image"
+            )
 
             if photo:
-
-                import cv2
-                import numpy as np
 
                 image = cv2.imdecode(
                     np.frombuffer(
@@ -720,70 +1075,85 @@ elif page == "Module 4 - Attention and Scheduling":
                     cv2.IMREAD_COLOR
                 )
 
-                gray = cv2.cvtColor(
-                    image, cv2.COLOR_BGR2GRAY
-                )
+                if image is not None:
 
-                detector = cv2.CascadeClassifier(
-                    cv2.data.haarcascades +
-                    "haarcascade_frontalface_default.xml"
-                )
-
-                faces = detector.detectMultiScale(
-                    gray, 1.1, 5
-                )
-
-                for x, y, w, h in faces:
-
-                    cv2.rectangle(
+                    gray = cv2.cvtColor(
                         image,
-                        (x, y),
-                        (x+w, y+h),
-                        (0, 255, 0),
-                        3
+                        cv2.COLOR_BGR2GRAY
                     )
 
-                st.image(image, channels="BGR")
+                    detector = cv2.CascadeClassifier(
+                        cv2.data.haarcascades +
+                        "haarcascade_frontalface_default.xml"
+                    )
 
-                if len(faces) > 0:
-                    st.success("Face detected - Student present")
+                    faces = detector.detectMultiScale(
+                        gray,
+                        scaleFactor=1.1,
+                        minNeighbors=5,
+                        minSize=(60, 60)
+                    )
+
+                    for x, y, w, h in faces:
+
+                        cv2.rectangle(
+                            image,
+                            (x, y),
+                            (x+w, y+h),
+                            (0, 255, 0),
+                            3
+                        )
+
+                    st.image(
+                        image,
+                        channels="BGR"
+                    )
+
+                    if len(faces) > 0:
+
+                        st.success(
+                            "Face Detected - Student Present"
+                        )
+
+                    else:
+
+                        st.warning("Face Not Detected")
+
                 else:
-                    st.warning("Face not detected")
+                    st.error("Unable to read camera image.")
 
-        st.subheader("Study Timer")
+        st.divider()
+
+        st.subheader("⏱️ Study Timer")
 
         a, b = st.columns(2)
 
         if a.button("Start Study Session"):
 
-            if st.session_state.start_time is None:
-                st.session_state.start_time = time.time()
+            if s.start_time is None:
+                s.start_time = time.time()
 
         if b.button("Stop Study Session"):
 
-            if st.session_state.start_time is not None:
+            if s.start_time is not None:
 
-                elapsed = (
-                    time.time() -
-                    st.session_state.start_time
-                )
+                elapsed = time.time() - s.start_time
 
-                st.session_state.study_time += round(
+                s.study_time += round(
                     elapsed / 60, 2
                 )
 
-                st.session_state.start_time = None
+                s.start_time = None
 
-                st.success("Study session recorded.")
+                st.success("Study Session Recorded")
 
         @st.fragment(run_every=1)
         def study_clock():
 
-            if st.session_state.start_time is not None:
+            if s.start_time is not None:
 
                 elapsed = int(
-                    time.time() -
-                    st.session_state.start_time
+                    time.time() - s.start_time
                 )
 
                 st.metric(
@@ -792,14 +1162,19 @@ elif page == "Module 4 - Attention and Scheduling":
                 )
 
                 if elapsed >= 1500:
-                    st.warning("Take a short study break.")
+
+                    st.warning(
+                        "Take a short study break."
+                    )
 
         study_clock()
 
         st.metric(
             "Total Study Time",
-            f"{st.session_state.study_time} minutes"
+            f"{s.study_time:.2f} minutes"
         )
+
+    # STUDY SCHEDULE
 
     with tab2:
 
@@ -811,41 +1186,46 @@ elif page == "Module 4 - Attention and Scheduling":
         )
 
         hours = st.slider(
-            "Daily Study Hours", 1, 10, 3
+            "Daily Study Hours",
+            1, 10, 3
         )
 
         if st.button("Generate AI Study Schedule"):
 
-            st.session_state.schedule = ask_ai(f"""
-            Create a personalized daily study schedule.
+            with st.spinner("Preparing your study schedule..."):
 
-            {context}
+                s.schedule = ask_ai(f"""
+                Create a personalized study schedule.
 
-            Today's date: {date.today()}
-            Exam date: {exam}
-            Daily available hours: {hours}
-            Assessment score: {st.session_state.score}%
-            Weak topics: {st.session_state.weak}
+                {context}
 
-            Include a day-wise timetable,
-            weak topic priorities, revision,
-            practice tests and healthy breaks.
-            Present the schedule as a table.
-            """)
+                Today: {date.today()}
+                Exam Date: {exam}
+                Daily Study Hours: {hours}
+                Student Score: {s.score}%
+                Weak Topics: {s.weak}
 
-        if st.session_state.schedule:
+                Include day-wise timetable,
+                important concepts, revision,
+                practice tests and healthy breaks.
 
-            st.markdown(st.session_state.schedule)
+                Prioritize weak topics.
+                Present the schedule as a table.
+                """)
+
+        if s.schedule:
+
+            st.markdown(s.schedule)
 
             st.download_button(
                 "Download Study Schedule",
-                st.session_state.schedule,
+                s.schedule,
                 "study_schedule.md"
             )
 
-        st.subheader("Daily Revision Tasks")
+        st.subheader("✅ Daily Revision Tasks")
 
-        topics = st.session_state.weak or [chapter]
+        topics = s.weak or [chapter]
 
         completed = 0
 
@@ -855,13 +1235,18 @@ elif page == "Module 4 - Attention and Scheduling":
                 "Revise " + topic,
                 key=f"revision_{i}_{topic}"
             ):
+
                 completed += 1
 
-        st.progress(completed / len(topics))
+        st.progress(
+            completed / len(topics)
+        )
 
         st.write(
             f"Completed: {completed}/{len(topics)} tasks"
         )
+
+    # PERFORMANCE REPORT
 
     with tab3:
 
@@ -869,38 +1254,63 @@ elif page == "Module 4 - Attention and Scheduling":
 
         a, b, c = st.columns(3)
 
-        a.metric("Mastery", f"{st.session_state.score}%")
-        b.metric("Assessments", st.session_state.quizzes)
-        c.metric("XP Points", st.session_state.xp)
+        a.metric("Latest Score", f"{s.score}%")
+        b.metric("Assessments", s.quizzes)
+        c.metric("XP Points", s.xp)
 
-        if st.session_state.history:
+        if s.history:
 
-            df = pd.DataFrame(st.session_state.history)
+            df = pd.DataFrame(s.history)
 
-            st.bar_chart(df.set_index("Attempt")["Score"])
+            st.bar_chart(
+                df.set_index("Attempt")["Score"],
+                color="#7C3AED"
+            )
 
-            st.dataframe(df, use_container_width=True)
+            st.dataframe(
+                df,
+                use_container_width=True
+            )
 
         if st.button("Generate AI Performance Report"):
 
-            report = ask_ai(f"""
-            Analyze this student's actual recorded performance.
+            s.report = ask_ai(f"""
+            Analyze the student's actual performance.
 
             {context}
 
-            Score: {st.session_state.score}%
-            Quizzes: {st.session_state.quizzes}
-            Study minutes: {st.session_state.study_time}
-            Weak topics: {st.session_state.weak}
-            Strong topics: {st.session_state.strong}
+            Latest Score: {s.score}%
+            Quizzes Completed: {s.quizzes}
+            Study Minutes: {s.study_time}
+            Weak Topics: {s.weak}
+            Strong Topics: {s.strong}
+            Assessment History: {s.history}
 
-            Provide strengths, weaknesses,
-            exam readiness, improvement suggestions
-            and a final conclusion.
+            Provide:
+
+            1. Performance Analysis
+            2. Strengths
+            3. Weaknesses
+            4. Estimated Exam Readiness
+            5. Improvement Suggestions
+            6. Final Conclusion
+
             Do not invent performance measurements.
             """)
 
-            st.markdown(report)
+        if s.report:
+
+            st.markdown(s.report)
+
+            st.download_button(
+                "Download AI Report",
+                s.report,
+                "AI_Performance_Report.md"
+            )
 
 st.divider()
-st.caption("StudyAI | Powered by Google Gemini AI")
+
+st.caption(
+    "StudyAI | Advanced Learning Management System "
+    "| Powered by Google Gemini AI"
+)
